@@ -62,6 +62,28 @@ dialog::backdrop{background:rgba(10,30,20,.5)}
 .err{color:var(--red);font-size:14px;font-weight:600;margin:0 0 10px;min-height:0}
 .hint{font-size:13px;color:var(--mut);margin-top:10px;text-align:center}
 .x{float:right;border:0;background:none;font-size:26px;line-height:1;color:var(--mut)}
+
+main{padding-bottom:96px}
+.add{margin-top:6px;width:100%;border:1.5px solid var(--g);background:#fff;color:var(--g);border-radius:11px;padding:9px;font-weight:800}
+.qty{display:flex;align-items:center;justify-content:space-between;margin-top:6px;background:var(--g);color:#fff;border-radius:11px;padding:3px}
+.qty button{width:38px;height:34px;border:0;background:none;color:#fff;font-size:22px;font-weight:700}
+.qty b{font-size:16px;min-width:30px;text-align:center}
+.qty.sm{margin:0;padding:2px}.qty.sm button{width:32px;height:30px}
+.cartbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:6}
+.cartbar button{width:100%;border:0;background:var(--g);color:#fff;border-radius:16px;padding:15px 18px;font-weight:800;font-size:16px;display:flex;justify-content:space-between;box-shadow:0 6px 20px rgba(15,107,58,.35)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#14211a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:99;max-width:90%;text-align:center}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center}
+.row small{display:block;color:var(--mut)}
+.tot{font-size:18px;font-weight:800;color:var(--g)}
+.opts{display:flex;gap:8px;margin:12px 0}
+.opt{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px;font-weight:700;font-size:14px;color:var(--mut)}
+.opt.on{border-color:var(--g);background:var(--mint);color:var(--g)}
+.oc{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.badge{display:inline-block;font-size:12px;font-weight:800;border-radius:8px;padding:3px 8px;background:var(--mint);color:var(--g)}
+.badge.x{background:#fdecea;color:var(--red)}
+.btn.sm{padding:10px;font-size:14px;margin-top:8px}
+.sheet{max-height:85vh;overflow:auto}
+.acc.sm{padding:8px 11px}
 </style>
 </head>
 <body>
@@ -69,7 +91,7 @@ dialog::backdrop{background:rgba(10,30,20,.5)}
   <div class="top">
     <div class="logo">JJ</div>
     <div class="brand"><b id="shopName">J.J PAN & KIRANA</b><span>Wholesale supply, Dudhiya Indore</span></div>
-    <button class="acc" id="accBtn">Login</button>
+    <button class="acc sm" id="ordBtn" hidden>Orders</button><button class="acc" id="accBtn">Login</button>
   </div>
   <div class="search"><input id="q" type="search" placeholder="Search products" autocomplete="off"></div>
   <div class="chips" id="chips"></div>
@@ -78,6 +100,7 @@ dialog::backdrop{background:rgba(10,30,20,.5)}
 <div id="status"></div>
 <main><div class="grid" id="grid"></div><div class="empty" id="empty" hidden></div></main>
 
+<div class="cartbar" id="cartbar" hidden></div>
 <dialog id="dlg"><div class="sheet" id="sheet"></div></dialog>
 
 <script>
@@ -116,6 +139,8 @@ async function loadMe() {
   else s = `<div class="bar">Hello ${esc(me.name)}. These are your rates.</div>`;
   if (info.is_open === false) s += '<div class="bar bad">Shop is closed right now. You can browse, ordering opens when we reopen.</div>';
   $('status').innerHTML = s;
+  $('ordBtn').hidden = !me;
+  setupRealtime();
 }
 async function loadCatalog() {
   const { data, error } = await sb.rpc('get_catalog');
@@ -138,10 +163,11 @@ function render() {
         <div class="un">Per ${esc(p.unit)}${p.min_qty > 1 ? ` · Min ${num(p.min_qty)}` : ''}</div>
         ${tiers}
         <div class="pr">${money(p.price)} <small>/ ${esc(p.unit)}</small>${p.mrp > p.price ? `<span class="mrp">${money(p.mrp)}</span>` : ''}</div>
-        <div class="st ${p.in_stock ? '' : 'out'}">${p.in_stock ? 'In stock' : 'Out of stock'}</div>
+        ${ctl(p)}
       </div></div>`;
   }).join('');
   const e = $('empty');
+  drawBar();
   e.hidden = list.length > 0;
   if (!list.length) e.textContent = products.length ? 'No product found. Try another name.' : 'Products will appear here soon.';
 }
@@ -197,9 +223,135 @@ function openAccount() {
   <button class="btn ghost" id="lo">Logout</button>`;
   $('dlg').showModal();
   $('cl').onclick = () => $('dlg').close();
-  $('lo').onclick = async () => { await sb.auth.signOut(); $('dlg').close(); refresh(); };
+  $('lo').onclick = async () => { await sb.auth.signOut(); sb.removeAllChannels(); rt = false; $('dlg').close(); refresh(); };
 }
 
+
+// ---- cart ----
+let cart = {}, co = { delivery: 'pickup', payment: 'cod', address: '', notes: '', token: null }, rt = false;
+try { cart = JSON.parse(localStorage.getItem('jjcart') || '{}'); } catch (e) {}
+const prod = id => products.find(p => p.id === id);
+const rateFor = (p, q) => { let r = Number(p.price); for (const t of (p.tiers || [])) if (q >= Number(t.min_qty)) r = Number(t.rate); return r; };
+const lines = () => Object.entries(cart).map(([id, q]) => {
+  const p = prod(id); if (!p || !p.in_stock) { delete cart[id]; return null; }
+  const r = rateFor(p, q); return { p, q, rate: r, amt: Math.round(q * r * 100) / 100 };
+}).filter(Boolean);
+const totals = L => {
+  const sub = Math.round(L.reduce((a, x) => a + x.amt, 0) * 100) / 100;
+  const dc = co.delivery === 'home' ? ((info.free_delivery_above > 0 && sub >= info.free_delivery_above) ? 0 : Number(info.delivery_charge || 0)) : 0;
+  return { sub, dc, total: Math.round((sub + dc) * 100) / 100 };
+};
+function saveCart() { try { localStorage.setItem('jjcart', JSON.stringify(cart)); } catch (e) {} drawBar(); }
+function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+function step(id, dir) {
+  const p = prod(id); if (!p) return; const q = cart[id] || 0;
+  if (dir === 'p') {
+    const n = q ? q + 1 : Number(p.min_qty);
+    if (n > Number(p.stock)) return toast('Only ' + num(p.stock) + ' ' + p.unit + ' in stock');
+    cart[id] = n;
+  } else { const n = q - 1; if (n < Number(p.min_qty)) delete cart[id]; else cart[id] = n; }
+  saveCart();
+}
+function ctl(p) {
+  if (!p.in_stock) return '<div class="st out">Out of stock</div>';
+  const q = cart[p.id];
+  return q ? `<div class="qty"><button data-a="m" data-id="${p.id}">−</button><b>${num(q)}</b><button data-a="p" data-id="${p.id}">+</button></div>`
+           : `<button class="add" data-a="p" data-id="${p.id}">Add</button>`;
+}
+function drawBar() {
+  const L = lines(), b = $('cartbar');
+  b.hidden = !L.length;
+  if (L.length) b.innerHTML = `<button><span>View cart · ${L.length} item${L.length > 1 ? 's' : ''}</span><span>${money(totals(L).sub)}</span></button>`;
+}
+function show(html) {
+  $('sheet').innerHTML = `<button class="x" id="cl">×</button>` + html;
+  if (!$('dlg').open) $('dlg').showModal();
+  $('cl').onclick = () => $('dlg').close();
+}
+function openCart() {
+  const L = lines(), t = totals(L);
+  if (!L.length) return show('<div class="empty">Your cart is empty.</div>');
+  const small = info.min_order_value > 0 && t.sub < info.min_order_value;
+  show(`<h3 style="margin-bottom:6px">Your cart</h3>` + L.map(x => `<div class="row"><div><b>${esc(x.p.name)}</b><small>${money(x.rate)} × ${num(x.q)} ${esc(x.p.unit)}</small></div>
+      <div style="text-align:right"><b>${money(x.amt)}</b><div class="qty sm"><button data-c="m" data-id="${x.p.id}">−</button><b>${num(x.q)}</b><button data-c="p" data-id="${x.p.id}">+</button></div></div></div>`).join('') +
+    `<div class="opts"><button class="opt ${co.delivery==='pickup'?'on':''}" data-d="pickup">Store pickup</button><button class="opt ${co.delivery==='home'?'on':''}" data-d="home">Home delivery</button></div>
+    <div class="opts"><button class="opt ${co.payment==='cod'?'on':''}" data-p="cod">Cash on delivery</button><button class="opt ${co.payment==='pay_at_store'?'on':''}" data-p="pay_at_store">Pay at store</button></div>
+    ${co.delivery === 'home' ? `<label class="f"><span>Delivery address</span><textarea id="ca" rows="2">${esc(co.address || (me && me.address) || '')}</textarea></label>` : ''}
+    <label class="f"><span>Special instructions (optional)</span><input id="cn" value="${esc(co.notes)}"></label>
+    <div class="row"><span>Subtotal</span><b>${money(t.sub)}</b></div>
+    <div class="row"><span>Delivery charge</span><b>${t.dc ? money(t.dc) : 'Free'}</b></div>
+    <div class="row"><span class="tot">Total payable</span><span class="tot">${money(t.total)}</span></div>
+    ${small ? `<p class="err" style="margin-top:10px">Minimum order is ${money(info.min_order_value)}. Add more items.</p>` : ''}
+    <p class="err" id="er" style="margin-top:10px"></p>
+    <button class="btn" id="po" ${small ? 'disabled' : ''}>Place order · ${money(t.total)}</button>
+    <p class="hint">This total is final. No hidden charges.</p>`);
+  if ($('ca')) $('ca').oninput = e => co.address = e.target.value;
+  $('cn').oninput = e => co.notes = e.target.value;
+  $('po').onclick = placeOrder;
+}
+async function placeOrder() {
+  const er = $('er'); er.textContent = '';
+  if (!session || !me) { $('dlg').close(); return openAuth('login'); }
+  if (me.status !== 'active') return er.textContent = 'Your account is not approved yet. We will call you soon.';
+  if (co.delivery === 'home' && !(co.address || me.address || '').trim()) return er.textContent = 'Please enter delivery address.';
+  co.token = co.token || crypto.randomUUID();
+  $('po').disabled = true;
+  const L = lines();
+  const { data, error } = await sb.rpc('place_order', {
+    p_items: L.map(x => ({ product_id: x.p.id, qty: x.q })), p_payment: co.payment, p_delivery: co.delivery,
+    p_address: co.delivery === 'home' ? (co.address || me.address) : null, p_notes: co.notes || null, p_token: co.token });
+  if (error) { $('po').disabled = false; er.textContent = error.message; return; }
+  cart = {}; co.token = null; co.notes = ''; saveCart();
+  show(`<div style="text-align:center;padding:10px 0"><div class="logo" style="margin:0 auto 12px;width:54px;height:54px;font-size:26px">✓</div>
+    <h3>Order placed</h3><p class="un" style="margin:8px 0">Order no. <b>${esc(data.order_no)}</b></p>
+    <p class="tot" style="margin-bottom:16px">${money(data.total)}</p>
+    <button class="btn" id="tr">Track order</button></div>`);
+  $('tr').onclick = openOrders;
+  loadCatalog();
+}
+// ---- orders ----
+const ST = { new: 'New order', accepted: 'Accepted', packing: 'Packing', ready: 'Ready for pickup', out_for_delivery: 'Out for delivery', completed: 'Completed', cancelled: 'Cancelled' };
+async function openOrders() {
+  const { data, error } = await sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(30);
+  if (error) return show('<p class="err">Could not load orders.</p>');
+  const tm = d => new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  show(`<h3 style="margin-bottom:10px">My orders</h3>` + (data.length ? data.map(o => `<div class="oc">
+    <div class="row" style="border:0;padding:0"><b>${esc(o.order_no)}</b><span class="badge ${o.status === 'cancelled' ? 'x' : ''}">${ST[o.status]}</span></div>
+    <small class="un">${new Date(o.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small>
+    ${o.est_ready_at && !['completed', 'cancelled'].includes(o.status) ? `<div class="bar" style="margin:8px 0;border-radius:10px">Ready by ${tm(o.est_ready_at)}</div>` : ''}
+    <div class="un" style="margin:8px 0">${o.order_items.map(i => `${esc(i.name)} × ${num(i.qty)} ${esc(i.unit)}`).join('<br>')}</div>
+    <div class="row" style="border:0;padding:0"><span>${o.payment_status === 'paid' ? 'Paid' : o.payment_status === 'partial' ? 'Partly paid' : 'Payment pending'}</span><b>${money(o.total)}</b></div>
+    <button class="btn sm" data-r="${o.id}">Repeat this order</button>
+    ${o.status === 'new' ? `<button class="btn sm ghost" data-x="${o.id}">Cancel order</button>` : ''}</div>`).join('') : '<div class="empty">No orders yet.</div>'));
+  $('sheet').dataset.orders = JSON.stringify(Object.fromEntries(data.map(o => [o.id, o.order_items])));
+}
+function repeat(id) {
+  const items = JSON.parse($('sheet').dataset.orders)[id] || []; let n = 0, skip = 0;
+  items.forEach(i => { const p = prod(i.product_id);
+    if (!p || !p.in_stock) return skip++;
+    cart[p.id] = Math.max(Number(p.min_qty), Math.min(Number(i.qty), Number(p.stock))); n++; });
+  saveCart(); render();
+  if (skip) toast(skip + ' item(s) not available now');
+  n ? openCart() : $('dlg').close();
+}
+function setupRealtime() {
+  if (rt || !me || me.status !== 'active') return; rt = true;
+  sb.channel('my-orders').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, p => {
+    if (p.old && p.old.status !== p.new.status) toast(`Order ${p.new.order_no}: ${ST[p.new.status]}`);
+    if ($('dlg').open && $('sheet').dataset.orders) openOrders();
+  }).subscribe();
+}
+$('grid').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; step(b.dataset.id, b.dataset.a); render(); };
+$('cartbar').onclick = openCart;
+$('ordBtn').onclick = openOrders;
+$('sheet').addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.c) { step(t.dataset.id, t.dataset.c); render(); openCart(); }
+  else if (t.dataset.d) { co.delivery = t.dataset.d; openCart(); }
+  else if (t.dataset.p) { co.payment = t.dataset.p; openCart(); }
+  else if (t.dataset.r) repeat(t.dataset.r);
+  else if (t.dataset.x) { const { error } = await sb.rpc('cancel_my_order', { p_order: t.dataset.x }); toast(error ? error.message : 'Order cancelled'); openOrders(); }
+});
 $('accBtn').onclick = () => session ? openAccount() : openAuth('login');
 $('q').oninput = render;
 $('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; cat = b.dataset.c; loadCatalog(); };
