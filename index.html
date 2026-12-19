@@ -90,25 +90,69 @@ main{padding-bottom:96px}
 .btn.sm{padding:10px;font-size:14px;margin-top:8px}
 .sheet{max-height:85vh;overflow:auto}
 .acc.sm{padding:8px 11px}
+
+body{font-size:14px;padding-bottom:0}
+header{padding:calc(8px + env(safe-area-inset-top)) 12px 6px;background:linear-gradient(#e6f5ec,#fff)}
+.brand b{font-size:15px;line-height:1.2}.brand span{font-size:11px}
+.ic{width:36px;height:36px;border-radius:50%;border:0;background:#fff;color:var(--g);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.14)}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.os{width:100%;margin-top:8px;border:0;border-radius:11px;background:var(--g);color:#fff;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;text-align:left}
+.os small{opacity:.85;font-weight:600;margin-left:8px;white-space:nowrap}.os.rdy{background:#14a44d;animation:pl 1.6s infinite}@keyframes pl{50%{opacity:.8}}
+.search{margin-top:8px}.search input{padding:9px 12px;font-size:14px;border-radius:12px}
+#q::placeholder{transition:opacity .25s}#q.fade::placeholder{opacity:0}
+.chips{padding:8px 0 0;gap:6px}.chip{padding:5px 11px;font-size:12.5px}
+.bar{padding:7px 12px;font-size:12.5px}.ann{padding:8px 12px;font-size:13px}
+main{padding:10px 10px 0}.sec{font-weight:800;font-size:15px;margin:4px 2px 8px}
+.fr{display:flex;gap:8px;overflow-x:auto;margin:0 -10px 12px;padding:0 10px 4px;scrollbar-width:none}.fr::-webkit-scrollbar{display:none}.fr .card{flex:none;width:108px}
+.grid{grid-template-columns:repeat(3,1fr);gap:8px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(5,1fr)}}@media(min-width:1000px){.grid{grid-template-columns:repeat(7,1fr)}}
+.card{border-radius:12px}.img{font-size:26px;aspect-ratio:1}
+.cb{padding:6px 7px 8px;gap:2px}.nm{font-size:12px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:30px}
+.un{font-size:11px}.pr{font-size:14px;margin-top:2px}.mrp{font-size:10.5px;margin-left:4px}
+.add{margin-top:4px;padding:5px;font-size:12px;border-radius:8px}
+.qty{margin-top:4px;border-radius:8px}.qty button{width:30px;height:26px;font-size:18px}.qty b{font-size:13px;min-width:22px}.card .st{font-size:11px;margin-top:4px}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:#fff;border-top:1px solid var(--line);padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
+#nav button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mut);position:relative;padding:4px 0}
+#nav button.on{color:var(--g)}#nav button.on svg{stroke-width:2.3}
+#nbadge{position:absolute;top:0;left:56%;background:var(--red);color:#fff;border-radius:9px;font-style:normal;font-size:10px;min-width:16px;padding:1px 4px;text-align:center}
+dialog{inset:0;width:100%;height:100dvh;max-width:100%;max-height:100dvh;border-radius:0}
+.sheet{max-height:none;height:100%;overflow:auto;padding:10px 14px calc(90px + env(safe-area-inset-bottom))}
+.bk{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:0;background:#f1f5f2;font-size:19px;margin-bottom:8px;position:sticky;top:0;z-index:3}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:14px;background:#fff}.gal::-webkit-scrollbar{display:none}
+.gal img,.g0{flex:none;width:100%;scroll-snap-align:center;aspect-ratio:1;max-height:340px;object-fit:contain;background:#fff}.g0{display:grid;place-items:center;font-size:70px;font-weight:800;color:var(--g2);background:var(--mint)}
+.dots{display:flex;justify-content:center;gap:5px;margin:6px 0}.dots i{width:6px;height:6px;border-radius:50%;background:#cfd9d3}.dots i.on{background:var(--g)}
+.dc h2{font-size:18px;line-height:1.25;margin-top:6px}.dc h4{margin:14px 0 4px;font-size:14px}.dc p{font-size:13px;line-height:1.5;color:var(--mut)}
+.pr2{font-size:22px;font-weight:800;margin-top:6px}.off{color:#1a5fd0;font-weight:700;font-size:13px;margin-top:2px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:13px;background:#f7faf8;border-radius:10px;padding:10px}.kv span{color:var(--mut)}
+.bx{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.bx b,.bx span{display:block}.bx span{font-size:12px;color:var(--mut);margin-top:2px}
+.fixbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fixbar .btn{width:auto;flex:1;max-width:210px;padding:12px}.qty.big{width:150px;margin:0}.qty.big button{height:38px}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ct{border:1px solid var(--line);background:#fff;border-radius:12px;padding:14px 10px;text-align:left}.ct b,.ct span{display:block}.ct span{font-size:12px;color:var(--mut);margin-top:2px}
+.mi{display:flex;width:100%;justify-content:space-between;align-items:center;border:0;border-bottom:1px solid var(--line);background:none;padding:13px 2px;font-weight:600;color:var(--ink);text-decoration:none;font-size:14px}
+.foot{padding:20px 6px 90px;text-align:center;font-size:11px;color:#8a978f;line-height:1.5}.foot a{color:#8a978f}
+.sheet h3{font-size:17px}.btn{padding:12px;font-size:15px;border-radius:12px}
+.toast{z-index:200}
 </style>
 </head>
 <body>
 <header>
-  <div class="top">
-    <div class="logo">JJ</div>
-    <div class="brand"><b id="shopName">J.J PAN & KIRANA</b><span>Wholesale supply, Dudhiya Indore</span></div>
-    <button class="acc sm" id="ordBtn" hidden>Orders</button><button class="acc" id="accBtn">Login</button>
-  </div>
-  <div class="search"><input id="q" type="search" placeholder="Search products" autocomplete="off"></div>
+  <div class="top"><div class="brand"><b id="shopName">J.J Pan & Kirana | Dudhiya</b><span>Wholesale supply</span></div>
+  <button class="ic" id="accBtn" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button></div>
+  <div id="ostat"></div>
+  <div class="search"><input id="q" type="search" placeholder="Search Rajshree" autocomplete="off"></div>
   <div class="chips" id="chips"></div>
 </header>
 <div id="ann"></div>
 <div id="pwa"></div>
 <div id="status"></div>
-<main><div class="grid" id="grid"></div><div class="empty" id="empty" hidden></div></main>
-<p class="hint" style="padding:0 0 110px"><a href="/admin.html" style="color:var(--mut)">Staff login</a></p>
-
-<div class="cartbar" id="cartbar" hidden></div>
+<main><div id="feat"></div><div class="grid" id="grid"></div><div class="empty" id="empty" hidden></div>
+<div class="foot"><p>This website is currently for testing and demonstration purposes only. It is not intended for the commercial sale or distribution of any products.</p><p><a href="/legal.html#privacy">Privacy Policy</a> &middot; <a href="/legal.html#terms">Terms &amp; Conditions</a></p></div></main>
+<nav id="nav">
+  <button data-n="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button data-n="again"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg><span>Order Again</span></button>
+  <button data-n="cats"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Categories</span></button>
+  <button data-n="cart"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><i id="nbadge" hidden></i><span>Cart</span></button>
+</nav>
 <dialog id="dlg"><div class="sheet" id="sheet"></div></dialog>
 
 <script>
@@ -126,7 +170,7 @@ let me = null, session = null, info = {}, products = [], cat = 'all';
 async function loadInfo() {
   const { data } = await sb.rpc('get_shop_info');
   info = data || {};
-  $('shopName').textContent = info.shop_name || 'J.J PAN & KIRANA';
+  $('shopName').textContent = 'J.J Pan & Kirana | Dudhiya';
   $('ann').innerHTML = (info.banner_url ? `<img src="${esc(info.banner_url)}" alt="" style="width:100%;max-height:180px;object-fit:cover;display:block">` : '') + (info.announcement ? `<div class="ann">${esc(info.announcement)}</div>` : '');
 }
 async function loadMe() {
@@ -137,7 +181,6 @@ async function loadMe() {
     me = data;
   }
   const b = $('accBtn');
-  b.textContent = me ? me.name.split(' ')[0] : (session ? 'Account' : 'Login');
   b.classList.toggle('on', !!session);
   let s = '';
   if (!session) s = '<div class="bar">Showing retail rates. Login to see your own wholesale rates.</div>';
@@ -147,7 +190,6 @@ async function loadMe() {
   else s = `<div class="bar">Hello ${esc(me.name)}. These are your rates.</div>`;
   if (info.is_open === false) s += '<div class="bar bad">Shop is closed right now. You can browse, ordering opens when we reopen.</div>';
   $('status').innerHTML = s;
-  $('ordBtn').hidden = !me;
   setupRealtime();
 }
 async function loadCatalog() {
@@ -190,7 +232,7 @@ async function refresh() { await loadMe(); await loadFreq(); await loadCatalog()
 
 // ---- login / signup ----
 function openAuth(mode) {
-  $('sheet').innerHTML = `<button class="x" id="cl">×</button>
+  $('sheet').innerHTML = `<button class="bk" id="cl">←</button>
   <div class="tabs"><button data-m="login" class="${mode==='login'?'on':''}">Login</button><button data-m="signup" class="${mode==='signup'?'on':''}">New customer</button></div>
   ${mode==='signup' ? `<label class="f"><span>Your name or shop name</span><input id="nm" autocomplete="name"></label>` : ''}
   <label class="f"><span>Mobile number</span><input id="mb" inputmode="numeric" maxlength="10" placeholder="10 digit number" autocomplete="tel-national"></label>
@@ -198,7 +240,7 @@ function openAuth(mode) {
   ${mode==='signup' ? `<label class="f"><span>Address</span><textarea id="ad" rows="2"></textarea></label>` : ''}
   <p class="err" id="er"></p>
   <button class="btn" id="go">${mode==='signup' ? 'Create account' : 'Login'}</button>
-  <p class="hint">${mode==='signup' ? 'We will call to verify your number. After approval you get your own rates.' : 'Forgot PIN? Call the shop to reset it.'}</p><p class="hint"><a href="/admin.html" style="color:var(--mut)">Staff login</a></p>`;
+  <p class="hint">${mode==='signup' ? 'We will call to verify your number. After approval you get your own rates.' : 'Forgot PIN? Call the shop to reset it.'}</p>`;
   if (!$('dlg').open) $('dlg').showModal();
   $('cl').onclick = () => $('dlg').close();
   $('sheet').querySelectorAll('.tabs button').forEach(b => b.onclick = () => openAuth(b.dataset.m));
@@ -232,7 +274,7 @@ async function submitAuth(mode) {
   refresh();
 }
 function openAccount() {
-  $('sheet').innerHTML = `<button class="x" id="cl">×</button>
+  $('sheet').innerHTML = `<button class="bk" id="cl">←</button>
   <h3>${esc(me ? me.name : 'Admin account')}</h3>
   <p class="un" style="margin:6px 0 16px">${me ? esc(me.mobile) : esc(session.user.email)}</p>
   ${me ? `<label class="f"><span>Name</span><input id="pn_name" value="${esc(me.name)}"></label><label class="f"><span>Address</span><textarea id="pn_addr" rows="2">${esc(me.address || '')}</textarea></label><button class="btn" id="ps2" style="margin-bottom:10px">Save details</button><button class="btn" id="pn" style="margin-bottom:10px;background:#fff;color:var(--g);border:1.5px solid var(--g)">Turn on order notifications</button>` : ''}
@@ -282,7 +324,7 @@ function drawBar() {
   if (L.length) b.innerHTML = `<button><span>View cart · ${L.length} item${L.length > 1 ? 's' : ''}</span><span>${money(totals(L).sub)}</span></button>`;
 }
 function show(html) {
-  $('sheet').innerHTML = `<button class="x" id="cl">×</button>` + html;
+  $('sheet').innerHTML = `<button class="bk" id="cl">←</button>` + html;
   if (!$('dlg').open) $('dlg').showModal();
   $('cl').onclick = () => $('dlg').close();
 }
@@ -325,7 +367,7 @@ async function placeOrder() {
     <p class="tot" style="margin-bottom:16px">${money(data.total)}</p>
     <button class="btn" id="tr">Track order</button><button class="btn" id="pn2" style="margin-top:10px;background:#fff;color:var(--g);border:1.5px solid var(--g)">Notify me when ready</button></div>`);
   $('tr').onclick = openOrders; $('pn2').onclick = enablePush;
-  loadCatalog();
+  loadCatalog(); loadActive();
 }
 // ---- orders ----
 const ST = { new: 'New order', accepted: 'Accepted', packing: 'Packing', ready: 'Ready for pickup', out_for_delivery: 'Out for delivery', completed: 'Completed', cancelled: 'Cancelled' };
@@ -339,7 +381,7 @@ async function openOrders() {
     ${o.est_ready_at && !['completed', 'cancelled'].includes(o.status) ? `<div class="bar" style="margin:8px 0;border-radius:10px">Ready by ${tm(o.est_ready_at)}</div>` : ''}
     <div class="un" style="margin:8px 0">${o.order_items.map(i => `${esc(i.name)} × ${num(i.qty)} ${esc(i.unit)}`).join('<br>')}</div>
     <div class="row" style="border:0;padding:0"><span>${o.payment_status === 'paid' ? 'Paid' : o.payment_status === 'partial' ? 'Partly paid' : 'Payment pending'}</span><b>${money(o.total)}</b></div>
-    <a class="btn sm" style="display:block;text-align:center;text-decoration:none;background:#fff;color:var(--g);border:1.5px solid var(--g)" href="/invoice.html?o=${o.id}" target="_blank">Invoice / Print</a><button class="btn sm" data-r="${o.id}">Repeat this order</button>
+    <button class="btn sm" data-r="${o.id}">Repeat this order</button>
     ${o.status === 'new' ? `<button class="btn sm ghost" data-x="${o.id}">Cancel order</button>` : ''}</div>`).join('') : '<div class="empty">No orders yet.</div>'));
   $('sheet').dataset.orders = JSON.stringify(Object.fromEntries(data.map(o => [o.id, o.order_items])));
 }
@@ -356,12 +398,11 @@ function setupRealtime() {
   if (rt || !me || me.status !== 'active') return; rt = true;
   sb.channel('my-orders').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, p => {
     if (p.old && p.old.status !== p.new.status) toast(`Order ${p.new.order_no}: ${ST[p.new.status]}`);
+    loadActive();
     if ($('dlg').open && $('sheet').dataset.orders) openOrders();
   }).subscribe();
 }
 $('grid').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; step(b.dataset.id, b.dataset.a); render(); };
-$('cartbar').onclick = openCart;
-$('ordBtn').onclick = openOrders;
 $('sheet').addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.c) { step(t.dataset.id, t.dataset.c); render(); openCart(); }
@@ -412,7 +453,118 @@ function drawPwa() {
 }
 drawPwa();
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-$('accBtn').onclick = () => session ? openAccount() : openAuth('login');
+
+// ================= UI v2 (later definitions replace earlier ones) =================
+function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; ($('dlg').open ? $('dlg') : document.body).appendChild(t); setTimeout(() => t.remove(), 2600); }
+function show(html) {
+  delete $('sheet').dataset.orders; $('sheet').dataset.pg = '';
+  $('sheet').innerHTML = `<button class="bk" id="cl">←</button>` + html; $('sheet').scrollTop = 0;
+  if (!$('dlg').open) $('dlg').showModal();
+  $('cl').onclick = () => $('dlg').close();
+}
+function drawBar() { const n = lines().length, b = $('nbadge'); b.hidden = !n; b.textContent = n; }
+function card(p) {
+  return `<div class="card"><div class="img" data-o="${p.id}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy">` : esc(p.name.charAt(0).toUpperCase())}</div><div class="cb">
+    <div class="nm" data-o="${p.id}">${esc(p.name)}</div><div class="un">${esc(p.unit)}${p.min_qty > 1 ? ' · Min ' + num(p.min_qty) : ''}</div>
+    <div class="pr">${money(p.price)}${p.mrp > p.price ? `<span class="mrp">${money(p.mrp)}</span>` : ''}</div>${ctl(p)}</div></div>`;
+}
+function render() {
+  const t = $('q').value.trim().toLowerCase();
+  const list = products.filter(p => (cat === 'all' || (cat === 'freq' ? freq.has(p.id) : p.category_id === cat)) && (!t || (p.name + ' ' + (p.brand || '') + ' ' + (p.category || '')).toLowerCase().includes(t)));
+  const fl = cat === 'all' && !t ? products.filter(p => p.featured).sort((a, b) => (a.featured_order || 0) - (b.featured_order || 0)) : [];
+  $('feat').innerHTML = fl.length ? `<div class="sec">Featured</div><div class="fr">${fl.map(card).join('')}</div>` : '';
+  $('grid').innerHTML = list.map(card).join('');
+  drawBar(); const e = $('empty'); e.hidden = list.length > 0;
+  if (!list.length) e.textContent = products.length ? 'No product found. Try another name.' : 'Products will appear here soon.';
+}
+function cardClick(e, inSheet) {
+  const again = inSheet && $('sheet').dataset.pg === 'again', b = e.target.closest('[data-a]');
+  if (b) { step(b.dataset.id, b.dataset.a); render(); if (again) { const y = $('sheet').scrollTop; openAgain(true); $('sheet').scrollTop = y; } return; }
+  const o = e.target.closest('[data-o]'); if (o) openProduct(o.dataset.o, again ? () => openAgain(true) : null);
+}
+function openProduct(id, back) {
+  const p = prod(id); if (!p) return;
+  const imgs = [...new Set([p.image_url, ...(p.gallery || [])].filter(Boolean))], off = p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0, shop = info.shop_name || 'J.J Pan & Kirana';
+  show(`<div class="gal" id="gal">${imgs.length ? imgs.map(u => `<img src="${esc(u)}" alt="">`).join('') : `<div class="g0">${esc(p.name.charAt(0).toUpperCase())}</div>`}</div>
+    ${imgs.length > 1 ? `<div class="dots" id="dots">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+    <div class="dc"><h2>${esc(p.name)}</h2><div class="un">${esc(p.unit)}${p.min_qty > 1 ? ' · Minimum order ' + num(p.min_qty) : ''}</div>
+    <div class="pr2">${money(p.price)}${p.mrp > p.price ? `<span class="mrp">MRP ${money(p.mrp)}</span>` : ''}</div>${off ? `<div class="off">${off}% OFF on MRP</div>` : ''}
+    ${(p.tiers || []).map(x => `<div class="tier" style="display:inline-block;margin:6px 6px 0 0">Buy ${num(x.min_qty)}+ ${esc(p.unit)}: ${money(x.rate)} each</div>`).join('')}
+    ${p.description ? `<h4>About this product</h4><p>${esc(p.description)}</p>` : ''}
+    <h4>Details</h4><div class="kv"><span>Unit</span><b>${esc(p.unit)}</b>${p.brand ? `<span>Brand</span><b>${esc(p.brand)}</b>` : ''}${p.category ? `<span>Category</span><b>${esc(p.category)}</b>` : ''}<span>Minimum order</span><b>${num(p.min_qty)} ${esc(p.unit)}</b></div>
+    <div class="bx"><b>${esc(p.brand || shop)}</b><span>Sold by ${esc(shop)}${info.address ? ', ' + esc(info.address) : ''}</span></div></div><div class="fixbar" id="fx"></div>`);
+  fx(p);
+  if ($('gal')) $('gal').onscroll = () => { const i = Math.round($('gal').scrollLeft / $('gal').clientWidth); document.querySelectorAll('#dots i').forEach((d, k) => d.classList.toggle('on', k === i)); };
+  if (back) $('cl').onclick = back;
+}
+function fx(p) {
+  const q = cart[p.id];
+  $('fx').innerHTML = `<div><b>${esc(p.unit)}</b><div class="pr2" style="font-size:18px;margin:0">${money(p.price)}${p.mrp > p.price ? `<span class="mrp">MRP ${money(p.mrp)}</span>` : ''}</div></div>` +
+    (!p.in_stock ? '<button class="btn" disabled>Out of stock</button>' : q ? `<div class="qty big"><button data-pa="m" data-id="${p.id}">−</button><b>${num(q)}</b><button data-pa="p" data-id="${p.id}">+</button></div>` : `<button class="btn" data-pa="p" data-id="${p.id}">Add to cart</button>`);
+}
+let again = null;
+async function openAgain(cached) {
+  if (!me) { show('<h3>Order Again</h3><div class="empty">Login to see the products you ordered before.</div><button class="btn" id="lg">Login</button>'); $('lg').onclick = () => openAuth('login'); return; }
+  if (!cached || !again) {
+    const { data } = await sb.from('order_items').select('product_id, orders(created_at,status)').limit(1000), m = {};
+    (data || []).forEach(i => { const o = i.orders; if (!i.product_id || !o || o.status === 'cancelled') return; if (!m[i.product_id] || o.created_at > m[i.product_id]) m[i.product_id] = o.created_at; });
+    again = Object.entries(m).sort((a, b) => b[1].localeCompare(a[1])).map(x => x[0]);
+  }
+  const L = again.map(prod).filter(Boolean);
+  show(`<h3 style="margin-bottom:10px">Order again</h3>` + (L.length ? `<div class="grid">${L.map(card).join('')}</div>` : '<div class="empty">No previous orders yet.</div>'));
+  $('sheet').dataset.pg = 'again';
+}
+function openCats() {
+  const cs = [...new Map(products.filter(p => p.category_id).map(p => [p.category_id, p.category])).entries()], n = id => products.filter(p => p.category_id === id).length;
+  show(`<h3 style="margin-bottom:10px">Categories</h3><div class="cgrid"><button class="ct" data-k="all"><b>All products</b><span>${products.length} items</span></button>${cs.map(([id, c]) => `<button class="ct" data-k="${esc(id)}"><b>${esc(c)}</b><span>${n(id)} items</span></button>`).join('')}</div>`);
+}
+function pickCat(k) { cat = k; $('q').value = ''; $('dlg').close(); loadCatalog(); scrollTo({ top: 0 }); }
+function openAccount() {
+  const link = (h, t) => `<a class="mi" href="${h}">${t}<span>›</span></a>`;
+  show(`<h3 style="margin-bottom:10px">Settings</h3>` + (me ? `<div class="bx" style="margin:0 0 12px"><b>${esc(me.name)}</b><span>${esc(me.mobile)}</span></div>
+    <label class="f"><span>Name</span><input id="pn_name" value="${esc(me.name)}"></label><label class="f"><span>Address</span><textarea id="pn_addr" rows="2">${esc(me.address || '')}</textarea></label><button class="btn" id="ps2" style="margin-bottom:6px">Save details</button>
+    <button class="mi" id="mo">My orders<span>›</span></button><button class="mi" id="pn">Order notifications<span>›</span></button>`
+    : session ? '<div class="bar warn" style="margin-bottom:8px">An admin account is signed in on this phone.</div>' : '<button class="btn" id="lg" style="margin-bottom:6px">Login or create account</button>') +
+    `<button class="mi" id="sh">Share this shop<span>›</span></button>${link('/legal.html#privacy', 'Privacy Policy')}${link('/legal.html#terms', 'Terms &amp; Conditions')}${link('/admin.html', 'Staff login')}` +
+    (session ? '<button class="btn ghost" id="lo" style="margin-top:16px">Logout</button>' : ''));
+  const on = (id, f) => { if ($(id)) $(id).onclick = f; };
+  on('lg', () => openAuth('login')); on('mo', openOrders); on('pn', enablePush); on('sh', shareShop);
+  on('ps2', async () => { const { error } = await sb.rpc('update_my_profile', { p_name: $('pn_name').value, p_address: $('pn_addr').value }); toast(error ? error.message : 'Saved'); await loadMe(); });
+  on('lo', async () => { await sb.auth.signOut(); sb.removeAllChannels(); rt = false; $('dlg').close(); refresh(); });
+}
+// ---- order status strip ----
+let act = null;
+async function loadActive() {
+  act = null;
+  if (me && me.status === 'active') { const { data } = await sb.from('orders').select('id,order_no,status,est_ready_at').in('status', ['new', 'accepted', 'packing', 'ready', 'out_for_delivery']).order('created_at', { ascending: false }).limit(1); act = (data || [])[0] || null; }
+  drawStat();
+}
+function drawStat() {
+  const el = $('ostat'); if (!act) { el.innerHTML = ''; return; }
+  const rdy = ['ready', 'out_for_delivery'].includes(act.status); let t;
+  if (rdy) t = act.status === 'ready' ? 'READY' : 'OUT FOR DELIVERY';
+  else if (act.est_ready_at) { const m = Math.ceil((new Date(act.est_ready_at) - Date.now()) / 60000); t = m > 0 ? `Your order will be ready in ${m} minute${m > 1 ? 's' : ''}` : 'Your order is almost ready'; }
+  else t = act.status === 'new' ? 'Order placed. Waiting for the shop to accept' : 'Order accepted';
+  el.innerHTML = `<button class="os ${rdy ? 'rdy' : ''}" id="osb"><span>${rdy ? '✓ ' : ''}${esc(t)}</span><small>${esc(act.order_no)} ›</small></button>`;
+  $('osb').onclick = openOrders;
+}
+setInterval(drawStat, 30000);
+async function refresh() { await loadMe(); await loadFreq(); await loadCatalog(); loadActive(); }
+// ---- navigation, search animation ----
+function setNav(n) { document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x.dataset.n === n)); }
+$('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; const n = b.dataset.n;
+  if (n === 'home') { cat = 'all'; $('q').value = ''; if ($('dlg').open) $('dlg').close(); loadCatalog(); scrollTo({ top: 0, behavior: 'smooth' }); }
+  else { setNav(n); n === 'again' ? openAgain() : n === 'cats' ? openCats() : openCart(); } };
+$('dlg').addEventListener('close', () => setNav('home'));
+$('grid').onclick = cardClick; $('feat').onclick = cardClick;
+$('sheet').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (t && t.dataset.pa) { step(t.dataset.id, t.dataset.pa); render(); return fx(prod(t.dataset.id)); }
+  if (t && t.dataset.k) return pickCat(t.dataset.k);
+  cardClick(e, true);
+});
+const PH = ['Search Rajshree', 'Search Vimal', 'Search Kamla', 'Search Lib.', 'Search products']; let phi = 0;
+setInterval(() => { const q = $('q'); if (document.activeElement === q || q.value) return; q.classList.add('fade'); setTimeout(() => { phi = (phi + 1) % PH.length; q.placeholder = PH[phi]; q.classList.remove('fade'); }, 250); }, 2600);
+$('accBtn').onclick = openAccount;
 $('q').oninput = render;
 $('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; cat = b.dataset.c; loadCatalog(); };
 (async () => { await loadInfo(); await refresh(); })();
