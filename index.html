@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f6b3a">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="JJ Kirana">
 <title>J.J PAN & KIRANA - Wholesale</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,8 +103,10 @@ main{padding-bottom:96px}
   <div class="chips" id="chips"></div>
 </header>
 <div id="ann"></div>
+<div id="pwa"></div>
 <div id="status"></div>
 <main><div class="grid" id="grid"></div><div class="empty" id="empty" hidden></div></main>
+<p class="hint" style="padding:0 0 110px"><a href="/admin.html" style="color:var(--mut)">Staff login</a></p>
 
 <div class="cartbar" id="cartbar" hidden></div>
 <dialog id="dlg"><div class="sheet" id="sheet"></div></dialog>
@@ -119,7 +127,7 @@ async function loadInfo() {
   const { data } = await sb.rpc('get_shop_info');
   info = data || {};
   $('shopName').textContent = info.shop_name || 'J.J PAN & KIRANA';
-  $('ann').innerHTML = info.announcement ? `<div class="ann">${esc(info.announcement)}</div>` : '';
+  $('ann').innerHTML = (info.banner_url ? `<img src="${esc(info.banner_url)}" alt="" style="width:100%;max-height:180px;object-fit:cover;display:block">` : '') + (info.announcement ? `<div class="ann">${esc(info.announcement)}</div>` : '');
 }
 async function loadMe() {
   const r = await sb.auth.getSession();
@@ -144,16 +152,16 @@ async function loadMe() {
 }
 async function loadCatalog() {
   const { data, error } = await sb.rpc('get_catalog');
-  products = error ? [] : (data || []);
+  products = error ? [] : (data || []); if (cat === 'freq' && !freq.size) cat = 'all';
   if (error) { $('empty').hidden = false; $('empty').textContent = 'Could not load products. Check internet and refresh.'; return; }
   const cats = [...new Map(products.filter(p => p.category_id).map(p => [p.category_id, p.category])).entries()];
-  $('chips').innerHTML = `<button class="chip ${cat==='all'?'on':''}" data-c="all">All</button>` +
+  $('chips').innerHTML = (freq.size ? `<button class="chip ${cat==='freq'?'on':''}" data-c="freq">My usual</button>` : '') + `<button class="chip ${cat==='all'?'on':''}" data-c="all">All</button>` +
     cats.map(([id, n]) => `<button class="chip ${cat===id?'on':''}" data-c="${esc(id)}">${esc(n)}</button>`).join('');
   render();
 }
 function render() {
   const t = $('q').value.trim().toLowerCase();
-  const list = products.filter(p => (cat === 'all' || p.category_id === cat) && (!t || p.name.toLowerCase().includes(t)));
+  const list = products.filter(p => (cat === 'all' || (cat === 'freq' ? freq.has(p.id) : p.category_id === cat)) && (!t || p.name.toLowerCase().includes(t)));
   $('grid').innerHTML = list.map(p => {
     const tiers = (p.tiers || []).map(x => `<div class="tier">Buy ${num(x.min_qty)}+ ${esc(p.unit)}: ${money(x.rate)}</div>`).join('');
     return `<div class="card">
@@ -171,7 +179,14 @@ function render() {
   e.hidden = list.length > 0;
   if (!list.length) e.textContent = products.length ? 'No product found. Try another name.' : 'Products will appear here soon.';
 }
-async function refresh() { await loadMe(); await loadCatalog(); }
+let freq = new Set();
+async function loadFreq() {
+  freq = new Set(); if (!me || me.status !== 'active') return;
+  const { data } = await sb.from('order_items').select('product_id,order_id').limit(1000), m = {};
+  (data || []).forEach(i => { if (i.product_id) (m[i.product_id] = m[i.product_id] || new Set()).add(i.order_id); });
+  freq = new Set(Object.entries(m).filter(([, s]) => s.size >= 2).sort((a, b) => b[1].size - a[1].size).slice(0, 15).map(([k]) => k));
+}
+async function refresh() { await loadMe(); await loadFreq(); await loadCatalog(); }
 
 // ---- login / signup ----
 function openAuth(mode) {
@@ -183,7 +198,7 @@ function openAuth(mode) {
   ${mode==='signup' ? `<label class="f"><span>Address</span><textarea id="ad" rows="2"></textarea></label>` : ''}
   <p class="err" id="er"></p>
   <button class="btn" id="go">${mode==='signup' ? 'Create account' : 'Login'}</button>
-  <p class="hint">${mode==='signup' ? 'We will call to verify your number. After approval you get your own rates.' : 'Forgot PIN? Call the shop to reset it.'}</p>`;
+  <p class="hint">${mode==='signup' ? 'We will call to verify your number. After approval you get your own rates.' : 'Forgot PIN? Call the shop to reset it.'}</p><p class="hint"><a href="/admin.html" style="color:var(--mut)">Staff login</a></p>`;
   if (!$('dlg').open) $('dlg').showModal();
   $('cl').onclick = () => $('dlg').close();
   $('sheet').querySelectorAll('.tabs button').forEach(b => b.onclick = () => openAuth(b.dataset.m));
@@ -220,9 +235,13 @@ function openAccount() {
   $('sheet').innerHTML = `<button class="x" id="cl">×</button>
   <h3>${esc(me ? me.name : 'Admin account')}</h3>
   <p class="un" style="margin:6px 0 16px">${me ? esc(me.mobile) : esc(session.user.email)}</p>
-  <button class="btn ghost" id="lo">Logout</button>`;
+  ${me ? `<label class="f"><span>Name</span><input id="pn_name" value="${esc(me.name)}"></label><label class="f"><span>Address</span><textarea id="pn_addr" rows="2">${esc(me.address || '')}</textarea></label><button class="btn" id="ps2" style="margin-bottom:10px">Save details</button><button class="btn" id="pn" style="margin-bottom:10px;background:#fff;color:var(--g);border:1.5px solid var(--g)">Turn on order notifications</button>` : ''}
+  <button class="btn" id="sh" style="margin-bottom:10px">Share this shop</button><button class="btn ghost" id="lo">Logout</button><p class="hint"><a href="/admin.html" style="color:var(--mut)">Staff login</a></p>`;
   $('dlg').showModal();
   $('cl').onclick = () => $('dlg').close();
+  $('sh').onclick = shareShop;
+  if ($('pn')) $('pn').onclick = enablePush;
+  if ($('ps2')) $('ps2').onclick = async () => { const { error } = await sb.rpc('update_my_profile', { p_name: $('pn_name').value, p_address: $('pn_addr').value }); toast(error ? error.message : 'Saved'); await loadMe(); };
   $('lo').onclick = async () => { await sb.auth.signOut(); sb.removeAllChannels(); rt = false; $('dlg').close(); refresh(); };
 }
 
@@ -247,7 +266,6 @@ function step(id, dir) {
   const p = prod(id); if (!p) return; const q = cart[id] || 0;
   if (dir === 'p') {
     const n = q ? q + 1 : Number(p.min_qty);
-    if (n > Number(p.stock)) return toast('Only ' + num(p.stock) + ' ' + p.unit + ' in stock');
     cart[id] = n;
   } else { const n = q - 1; if (n < Number(p.min_qty)) delete cart[id]; else cart[id] = n; }
   saveCart();
@@ -305,8 +323,8 @@ async function placeOrder() {
   show(`<div style="text-align:center;padding:10px 0"><div class="logo" style="margin:0 auto 12px;width:54px;height:54px;font-size:26px">✓</div>
     <h3>Order placed</h3><p class="un" style="margin:8px 0">Order no. <b>${esc(data.order_no)}</b></p>
     <p class="tot" style="margin-bottom:16px">${money(data.total)}</p>
-    <button class="btn" id="tr">Track order</button></div>`);
-  $('tr').onclick = openOrders;
+    <button class="btn" id="tr">Track order</button><button class="btn" id="pn2" style="margin-top:10px;background:#fff;color:var(--g);border:1.5px solid var(--g)">Notify me when ready</button></div>`);
+  $('tr').onclick = openOrders; $('pn2').onclick = enablePush;
   loadCatalog();
 }
 // ---- orders ----
@@ -321,7 +339,7 @@ async function openOrders() {
     ${o.est_ready_at && !['completed', 'cancelled'].includes(o.status) ? `<div class="bar" style="margin:8px 0;border-radius:10px">Ready by ${tm(o.est_ready_at)}</div>` : ''}
     <div class="un" style="margin:8px 0">${o.order_items.map(i => `${esc(i.name)} × ${num(i.qty)} ${esc(i.unit)}`).join('<br>')}</div>
     <div class="row" style="border:0;padding:0"><span>${o.payment_status === 'paid' ? 'Paid' : o.payment_status === 'partial' ? 'Partly paid' : 'Payment pending'}</span><b>${money(o.total)}</b></div>
-    <button class="btn sm" data-r="${o.id}">Repeat this order</button>
+    <a class="btn sm" style="display:block;text-align:center;text-decoration:none;background:#fff;color:var(--g);border:1.5px solid var(--g)" href="/invoice.html?o=${o.id}" target="_blank">Invoice / Print</a><button class="btn sm" data-r="${o.id}">Repeat this order</button>
     ${o.status === 'new' ? `<button class="btn sm ghost" data-x="${o.id}">Cancel order</button>` : ''}</div>`).join('') : '<div class="empty">No orders yet.</div>'));
   $('sheet').dataset.orders = JSON.stringify(Object.fromEntries(data.map(o => [o.id, o.order_items])));
 }
@@ -329,7 +347,7 @@ function repeat(id) {
   const items = JSON.parse($('sheet').dataset.orders)[id] || []; let n = 0, skip = 0;
   items.forEach(i => { const p = prod(i.product_id);
     if (!p || !p.in_stock) return skip++;
-    cart[p.id] = Math.max(Number(p.min_qty), Math.min(Number(i.qty), Number(p.stock))); n++; });
+    cart[p.id] = Math.max(Number(p.min_qty), Number(i.qty)); n++; });
   saveCart(); render();
   if (skip) toast(skip + ' item(s) not available now');
   n ? openCart() : $('dlg').close();
@@ -352,6 +370,48 @@ $('sheet').addEventListener('click', async e => {
   else if (t.dataset.r) repeat(t.dataset.r);
   else if (t.dataset.x) { const { error } = await sb.rpc('cancel_my_order', { p_order: t.dataset.x }); toast(error ? error.message : 'Order cancelled'); openOrders(); }
 });
+
+
+// ---- phone notifications ----
+const VAPID = 'BLdBTYfiS7cxqpAk-0IzIvbsrbHhQVpLPXpvCkyuvPkdF0VBEZg_itG90xBGXVM2fpKODM-jhK_OUOHHWeNGObo';
+const b64u = s => Uint8Array.from(atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast(/iphone|ipad/i.test(navigator.userAgent) ? 'On iPhone: first Add to Home Screen, then open the app from the Home Screen icon.' : 'Notifications are not supported in this browser.');
+  if (await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked. Allow them in phone settings.');
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+    const j = sub.toJSON();
+    const { error } = await sb.rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+    toast(error ? error.message : 'Notifications are on');
+  } catch (e) { toast('Could not turn on notifications'); }
+}
+// ---- install + share ----
+let dip = null;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; drawPwa(); });
+async function shareShop() {
+  const d = { title: 'J.J PAN & KIRANA', text: 'Order wholesale grocery and pan masala from J.J PAN & KIRANA, Dudhiya Indore', url: location.origin };
+  try { if (navigator.share) return await navigator.share(d); await navigator.clipboard.writeText(location.origin); toast('Link copied. Share it on WhatsApp or anywhere.'); }
+  catch (e) {}
+}
+function installHelp() {
+  if (dip) { dip.prompt(); return; }
+  show(`<h3 style="margin-bottom:10px">Add to Home Screen</h3>` + (isIOS
+    ? `<p style="line-height:1.6">1. Open this site in <b>Safari</b>.<br>2. Tap the <b>Share</b> icon (square with arrow) at the bottom.<br>3. Scroll and tap <b>Add to Home Screen</b>.<br>4. Tap <b>Add</b>.</p>`
+    : `<p style="line-height:1.6">1. Open the browser menu (⋮).<br>2. Tap <b>Add to Home screen</b> or <b>Install app</b>.</p>`));
+}
+function drawPwa() {
+  const el = $('pwa');
+  if (standalone || localStorage.getItem('jjpwa') === '1') { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="bar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:140px">Add this shop to your Home Screen</span>
+    <button class="acc sm" id="pi">Add</button><button class="acc sm" id="ps">Share</button><button class="x" id="pc" style="float:none">×</button></div>`;
+  $('pi').onclick = installHelp; $('ps').onclick = shareShop;
+  $('pc').onclick = () => { try { localStorage.setItem('jjpwa', '1'); } catch (e) {} drawPwa(); };
+}
+drawPwa();
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 $('accBtn').onclick = () => session ? openAccount() : openAuth('login');
 $('q').oninput = render;
 $('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; cat = b.dataset.c; loadCatalog(); };

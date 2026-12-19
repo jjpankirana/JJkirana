@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0f6b3a">
+<link rel="manifest" href="/admin-manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="JJ Admin">
 <title>JJ Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -49,6 +55,17 @@ main{padding:12px;max-width:760px;margin:0 auto}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .grid2 label span{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
 .empty{text-align:center;color:var(--mut);padding:40px}
+dialog{border:0;border-radius:18px;padding:0;width:min(440px,calc(100% - 20px));margin:auto}
+dialog::backdrop{background:rgba(10,30,20,.5)}
+.sheet{padding:18px;max-height:85vh;overflow:auto}
+.x{float:right;border:0;background:none;font-size:26px;line-height:1;color:var(--mut)}
+.srch{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px;background:#fff;margin-bottom:10px}
+.tb{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.badge.w{background:#fff6e0;color:#8a5a00}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;padding:9px 14px}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.kpi .card{margin:0}.kpi b{display:block;font-size:22px;color:var(--g)}
+.bar{height:8px;background:var(--g2);border-radius:4px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -65,6 +82,7 @@ const money = n => '₹' + Number(n).toLocaleString('en-IN', {maximumFractionDig
 const num = n => Number(n).toLocaleString('en-IN', {maximumFractionDigits: 3});
 const ST = { new: 'New order', accepted: 'Accepted', packing: 'Packing', ready: 'Ready for pickup', out_for_delivery: 'Out for delivery', completed: 'Completed', cancelled: 'Cancelled' };
 const NEXT = { accepted: ['packing', 'Start packing'], packing: ['ready', 'Mark ready'], out_for_delivery: ['completed', 'Mark completed'] };
+let products = [], cats = [], costs = {}, pq = '';
 let tab = 'orders', filt = 'active', orders = [], customers = [], notes = [], sound = localStorage.getItem('jjsound') === '1', ch = null, actx = null;
 
 function toast(m, ms = 4000) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
@@ -85,32 +103,38 @@ function loginView(msg) {
     $('go').disabled = true;
     const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
     if (error) { $('go').disabled = false; return $('er').textContent = 'Email or password is wrong.'; }
-    boot();
+    boot(true);
   };
 }
-async function boot() {
+async function boot(fromLogin) {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return loginView();
   const { data: ok } = await sb.rpc('is_admin');
-  if (!ok) { await sb.auth.signOut(); return loginView('This account is not an admin.'); }
+  if (!ok) { await sb.auth.signOut(); return loginView(fromLogin ? 'This account is not an admin.' : ''); }
   shell(); await loadAll(); subscribe();
 }
 function shell() {
-  $('app').innerHTML = `<header><div class="top"><b>JJ Admin</b><button class="sm ${sound ? 'on' : ''}" id="snd">${sound ? 'Sound on' : 'Sound off'}</button><button class="sm" id="out">Logout</button></div>
-  <div class="tabs"><button data-t="orders">Orders<span class="dot" id="nb" hidden></span></button><button data-t="customers">Customers<span class="dot" id="cb" hidden></span></button><button data-t="notes">Alerts</button></div></header>
-  <div class="chips" id="chips"></div><main id="main"></main>`;
+  $('app').innerHTML = `<header><div class="top"><b>JJ Admin</b><button class="sm ${sound ? 'on' : ''}" id="snd">${sound ? 'Sound on' : 'Sound off'}</button><button class="sm" id="bell">🔔</button><button class="sm" id="out">Logout</button></div>
+  <div class="tabs"><button data-t="home">Home</button><button data-t="orders">Orders<span class="dot" id="nb" hidden></span></button><button data-t="products">Products</button><button data-t="customers">Customers<span class="dot" id="cb" hidden></span></button><button data-t="notes">Alerts</button><button data-t="settings">Settings</button></div></header>
+  <div class="chips" id="chips"></div><main id="main"></main><dialog id="dlg"><div class="sheet" id="sheet"></div></dialog>`;
   $('snd').onclick = () => { sound = !sound; localStorage.setItem('jjsound', sound ? '1' : '0'); $('snd').className = 'sm' + (sound ? ' on' : ''); $('snd').textContent = sound ? 'Sound on' : 'Sound off'; beep(); };
+  $('bell').onclick = enablePush;
   $('out').onclick = async () => { await sb.auth.signOut(); sb.removeAllChannels(); loginView(); };
-  document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; draw(); } };
+  document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; filt = tab === 'orders' ? 'active' : 'all'; draw(); } };
   $('chips').onclick = e => { const b = e.target.closest('.chip'); if (b) { filt = b.dataset.f; draw(); } };
   $('main').onclick = onAct; $('main').onchange = onChange;
+  $('sheet').onclick = e => { const b = e.target.closest('button[data-a]'); if (b) prodAct(b.dataset); };
+  $('sheet').oninput = e => { bulkPreview(); if (e.target.id === 'cs') custList(); };
+  $('sheet').onchange = custPrice;
 }
 async function loadAll() {
-  const [o, c, n] = await Promise.all([
+  const [o, c, n, p, k, pc] = await Promise.all([
     sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(150),
     sb.from('customers').select('*').order('created_at', { ascending: false }),
-    sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(50)]);
+    sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(50),
+    sb.from('products').select('*').order('name'), sb.from('categories').select('*').order('name'), sb.from('product_costs').select('*')]);
   orders = o.data || []; customers = c.data || []; notes = n.data || [];
+  products = p.data || []; cats = k.data || []; costs = Object.fromEntries((pc.data || []).map(x => [x.product_id, x.cost_price]));
   draw();
 }
 function subscribe() {
@@ -135,7 +159,11 @@ function draw() {
     const F = [['active', 'Active'], ['new', 'New'], ['accepted', 'Accepted'], ['packing', 'Packing'], ['ready', 'Ready'], ['out_for_delivery', 'Delivery'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['all', 'All']];
     ch.hidden = false; ch.innerHTML = F.map(([k, l]) => `<button class="chip ${filt === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('');
     drawOrders();
-  } else { ch.hidden = true; tab === 'customers' ? drawCustomers() : drawNotes(); }
+  } else if (tab === 'products') {
+    const F = [['all', 'All'], ['out', 'Out of stock'], ['off', 'Inactive']].concat(cats.map(c => [c.id, c.name]));
+    ch.hidden = false; ch.innerHTML = F.map(([k, l]) => `<button class="chip ${filt === k ? 'on' : ''}" data-f="${esc(k)}">${esc(l)}</button>`).join('');
+    drawProducts();
+  } else { ch.hidden = true; ({ home: drawHome, customers: drawCustomers, notes: drawNotes, settings: drawSettings })[tab](); }
 }
 const fmt = d => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 function drawOrders() {
@@ -146,6 +174,7 @@ function drawOrders() {
     if (o.status === 'new') a = `<div class="mut" style="width:100%">Accept and set ready time:</div>` + [15, 30, 45, 60, 90].map(m => `<button class="b" data-a="acc" data-id="${o.id}" data-m="${m}">${m} min</button>`).join('');
     else if (o.status === 'ready') a = `<button class="b" data-a="st" data-id="${o.id}" data-s="${o.delivery_type === 'home' ? 'out_for_delivery' : 'completed'}">${o.delivery_type === 'home' ? 'Out for delivery' : 'Mark completed'}</button>`;
     else if (NEXT[o.status]) a = `<button class="b" data-a="st" data-id="${o.id}" data-s="${NEXT[o.status][0]}">${NEXT[o.status][1]}</button>`;
+    if (o.status === 'new') a += `<button class="b o" data-a="pr_oadd" data-id="${o.id}">+ Add item</button>`;
     if (['accepted', 'packing', 'ready'].includes(o.status)) a += `<button class="b o" data-a="time" data-id="${o.id}" data-s="${o.status}">Change time</button>`;
     if (!['completed', 'cancelled'].includes(o.status)) a += `<button class="b d" data-a="st" data-id="${o.id}" data-s="cancelled">Cancel</button>`;
     if (o.status !== 'cancelled' && o.payment_status !== 'paid') a += `<button class="b o" data-a="paid" data-id="${o.id}" data-t="${o.total}">Mark paid</button><button class="b o" data-a="part" data-id="${o.id}">Part payment</button>`;
@@ -158,7 +187,7 @@ function drawOrders() {
       ${o.notes ? `<div class="note">Note: ${esc(o.notes)}</div>` : ''}
       ${o.est_ready_at && !['completed', 'cancelled'].includes(o.status) ? `<div class="note">Ready by ${new Date(o.est_ready_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</div>` : ''}
       <div class="r" style="margin-top:10px"><span class="mut">${pay}${o.delivery_charge > 0 ? ` · Delivery ${money(o.delivery_charge)}` : ''}</span><span class="tot">${money(o.total)}</span></div>
-      <div class="acts">${a}</div></div>`;
+      <div class="acts">${a}<a class="b o" style="text-decoration:none" href="/invoice.html?o=${o.id}" target="_blank">Invoice</a></div></div>`;
   }).join('') : '<div class="empty">No orders here.</div>';
 }
 function drawCustomers() {
@@ -177,6 +206,7 @@ function drawNotes() {
 async function run(p) { const { error } = await p; if (error) toast('Error: ' + error.message); await loadAll(); }
 async function onAct(e) {
   const b = e.target.closest('button[data-a]'); if (!b) return; const d = b.dataset, id = d.id;
+  if (d.a.startsWith('pr_')) return prodAct(d);
   if (d.a === 'acc') return run(sb.rpc('set_order_status', { p_order: id, p_status: 'accepted', p_minutes: Number(d.m) }));
   if (d.a === 'st') { if (d.s === 'cancelled' && !confirm('Cancel this order?')) return; return run(sb.rpc('set_order_status', { p_order: id, p_status: d.s })); }
   if (d.a === 'time') { const m = parseInt(prompt('Ready in how many minutes from now?', '30')); if (m > 0) run(sb.rpc('set_order_status', { p_order: id, p_status: d.s, p_minutes: m })); return; }
@@ -186,9 +216,341 @@ async function onAct(e) {
   if (d.a === 'ix') { if (confirm('Remove this item?')) run(sb.from('order_items').delete().eq('id', d.i)); }
 }
 function onChange(e) {
-  const t = e.target; if (!t.dataset.f || !t.dataset.id) return;
+  const t = e.target; if (t.id === 'csvf') { importCsv(t.files[0]); t.value = ''; return; }
+  if (!t.dataset.f || !t.dataset.id) return;
   const v = ['discount_percent', 'credit_limit'].includes(t.dataset.f) ? Number(t.value) : t.value;
   run(sb.from('customers').update({ [t.dataset.f]: v }).eq('id', t.dataset.id));
+}
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+
+// ================= INVENTORY =================
+const isLow = p => Number(p.stock) > 0 && Number(p.stock) <= Number(p.low_stock_level);
+const catName = id => (cats.find(c => c.id === id) || {}).name || '';
+function show(html) { $('sheet').innerHTML = `<button class="x" data-a="pr_close">×</button>` + html; if (!$('dlg').open) $('dlg').showModal(); }
+function drawProducts() {
+  $('main').innerHTML = `<div class="tb"><button class="b" data-a="pr_add">+ Product</button><button class="b o" data-a="pr_cat">+ Category</button><button class="b o" data-a="pr_bulk">Bulk price</button><button class="b o" data-a="pr_imp">Import CSV</button><button class="b o" data-a="pr_exp">Export CSV</button><input type="file" id="csvf" accept=".csv,text/csv" hidden></div>
+    <input class="srch" id="pq" placeholder="Search product" value="${esc(pq)}"><div id="plist"></div>`;
+  $('pq').oninput = e => { pq = e.target.value; listProducts(); };
+  listProducts();
+}
+function listProducts() {
+  const t = pq.trim().toLowerCase();
+  const L = products.filter(p => (filt === 'all' ? true : filt === 'low' ? p.active && isLow(p) : filt === 'out' ? p.active && Number(p.stock) <= 0 : filt === 'off' ? !p.active : p.category_id === filt) && (!t || p.name.toLowerCase().includes(t)));
+  $('plist').innerHTML = L.length ? L.map(p => {
+    const out = Number(p.stock) <= 0, low = isLow(p), c = costs[p.id];
+    return `<div class="card"><div class="r"><b>${esc(p.name)}</b><span class="badge ${out ? 'x' : low ? 'w' : ''}">${out ? 'Out of stock' : (low ? 'Low · ' : '') + num(p.stock) + ' ' + esc(p.unit)}</span></div>
+      <div class="mut">${esc(catName(p.category_id) || 'No category')} · per ${esc(p.unit)}${p.active ? '' : ' · Inactive'}</div>
+      <div class="r" style="margin-top:6px"><span>Wholesale <b>${money(p.default_price)}</b> · Retail <b>${p.retail_price == null ? '-' : money(p.retail_price)}</b></span><span class="mut">${c != null ? 'Cost ' + money(c) : ''}</span></div>
+      <div class="acts"><button class="b o" data-a="pr_stock" data-id="${p.id}">+ Stock</button><button class="b o" data-a="pr_edit" data-id="${p.id}">Edit</button></div></div>`;
+  }).join('') : '<div class="empty">No products. Tap "+ Product" or import a CSV.</div>';
+}
+const fld = (id, label, val, extra = '') => `<label class="f"><span>${label}</span><input id="${id}" value="${esc(val ?? '')}" ${extra}></label>`;
+function openProd(id) {
+  const p = products.find(x => x.id === id) || { unit: 'kg', min_qty: 1, low_stock_level: 5, stock: 0, active: true };
+  show(`<h3 style="margin-bottom:12px">${id ? 'Edit product' : 'New product'}</h3>
+    ${fld('f_name', 'Product name', p.name)}
+    <div class="row2"><label class="f"><span>Category</span><select id="f_cat"><option value="">None</option>${cats.map(c => `<option value="${c.id}" ${p.category_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    ${fld('f_unit', 'Unit', p.unit, 'list="units"')}</div>
+    <datalist id="units">${['kg', 'gram', 'litre', 'ml', 'packet', 'piece', 'box', 'dozen', 'bag', 'carton'].map(u => `<option value="${u}">`).join('')}</datalist>
+    <div class="row2">${fld('f_dp', 'Wholesale price ₹', p.default_price, 'inputmode="decimal"')}${fld('f_rp', 'Retail price ₹', p.retail_price, 'inputmode="decimal"')}</div>
+    <div class="row2">${fld('f_mrp', 'MRP ₹', p.mrp, 'inputmode="decimal"')}${fld('f_cost', 'Purchase cost ₹ (private)', costs[p.id], 'inputmode="decimal"')}</div>
+    <div class="row2">${fld('f_stock', 'Stock', p.stock, 'inputmode="decimal"')}${fld('f_low', 'Low stock alert at', p.low_stock_level, 'inputmode="decimal"')}</div>
+    <div class="row2">${fld('f_minq', 'Minimum order qty', p.min_qty, 'inputmode="decimal"')}${fld('f_bar', 'Barcode (optional)', p.barcode)}</div>
+    <label class="f"><span>Product photo</span><img id="f_prev" src="${esc(p.image_url || '')}" style="display:${p.image_url ? 'block' : 'none'};width:100%;max-height:160px;object-fit:cover;border-radius:12px;margin-bottom:8px"><input type="file" id="f_file" accept="image/*"></label><input type="hidden" id="f_img" value="${esc(p.image_url ?? '')}">
+    <label class="f"><span><input type="checkbox" id="f_act" ${p.active ? 'checked' : ''} style="width:auto"> Active (visible to customers)</span></label>
+    <p class="err" id="pe"></p>
+    <div class="acts"><button class="b" data-a="pr_save" data-id="${id || ''}">Save</button>${id ? `<button class="b d" data-a="pr_del" data-id="${id}">Delete</button>` : ''}</div>`);
+}
+async function saveProduct(id) {
+  const v = k => $(k).value.trim(), n = k => v(k) === '' ? null : Number(v(k));
+  const row = { name: v('f_name'), category_id: v('f_cat') || null, unit: v('f_unit') || 'piece', default_price: n('f_dp') || 0, retail_price: n('f_rp'), mrp: n('f_mrp'),
+    stock: n('f_stock') || 0, low_stock_level: n('f_low') || 0, min_qty: n('f_minq') || 1, image_url: v('f_img') || null, barcode: v('f_bar') || null, active: $('f_act').checked };
+  if (!row.name) return $('pe').textContent = 'Enter product name.';
+  let pid = id, error;
+  if (id) ({ error } = await sb.from('products').update(row).eq('id', id));
+  else { const r = await sb.from('products').insert(row).select('id').single(); error = r.error; pid = r.data && r.data.id; }
+  if (error) return $('pe').textContent = error.message;
+  if (pid && n('f_cost') != null) await sb.from('product_costs').upsert({ product_id: pid, cost_price: n('f_cost') });
+  $('dlg').close(); toast('Saved'); loadAll();
+}
+function openBulk() {
+  show(`<h3 style="margin-bottom:12px">Bulk price update</h3>
+    <label class="f"><span>Products</span><select id="b_cat"><option value="all">All products</option>${cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>Price to change</span><select id="b_fld"><option value="default_price">Wholesale price</option><option value="retail_price">Retail price</option><option value="mrp">MRP</option></select></label>
+    <div class="row2"><label class="f"><span>Change</span><select id="b_mode"><option value="up%">Increase %</option><option value="dn%">Decrease %</option><option value="upr">Increase ₹</option><option value="dnr">Decrease ₹</option></select></label>${fld('b_val', 'Amount', '', 'inputmode="decimal"')}</div>
+    <div class="note" id="bp">Enter an amount to preview.</div>
+    <div class="acts"><button class="b" data-a="pr_apply">Apply</button></div>`);
+}
+function bulkList() {
+  const cat = $('b_cat').value, f = $('b_fld').value, m = $('b_mode').value, x = Number($('b_val').value);
+  return products.filter(p => (cat === 'all' || p.category_id === cat) && p[f] != null).map(p => {
+    const v = Number(p[f]); let r = m === 'up%' ? v * (1 + x / 100) : m === 'dn%' ? v * (1 - x / 100) : m === 'upr' ? v + x : v - x;
+    return { p, f, old: v, nw: Math.max(0, Math.round(r * 100) / 100) };
+  });
+}
+function bulkPreview() {
+  if (!$('b_val')) return; const x = Number($('b_val').value);
+  if (!x) return $('bp').textContent = 'Enter an amount to preview.';
+  const L = bulkList(); $('bp').textContent = L.length ? `${L.length} products will change. Example: ${L[0].p.name} ${money(L[0].old)} → ${money(L[0].nw)}` : 'No products match.';
+}
+async function applyBulk() {
+  if (!Number($('b_val').value)) return toast('Enter an amount');
+  const L = bulkList(); if (!L.length) return;
+  if (!confirm(`Change price of ${L.length} products?`)) return;
+  let bad = 0;
+  for (let i = 0; i < L.length; i += 20)
+    await Promise.all(L.slice(i, i + 20).map(async x => { const { error } = await sb.from('products').update({ [x.f]: x.nw }).eq('id', x.p.id); if (error) bad++; }));
+  $('dlg').close(); toast(bad ? `${bad} failed` : `${L.length} prices updated`); loadAll();
+}
+const HDR = ['name', 'category', 'unit', 'default_price', 'retail_price', 'mrp', 'cost_price', 'gst_percent', 'min_qty', 'barcode', 'active', 'available'];
+function exportCsv() {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = products.map(p => [p.name, catName(p.category_id), p.unit, p.default_price, p.retail_price, p.mrp, costs[p.id], p.gst_percent, p.min_qty, p.barcode, p.active ? 'yes' : 'no', p.available ? 'yes' : 'no']);
+  const blob = new Blob(['\ufeff' + [HDR].concat(rows).map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'products.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+function parseCsv(t) {
+  const rows = []; let r = [], c = '', q = false;
+  for (let i = 0; i < t.length; i++) { const k = t[i];
+    if (q) { if (k === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += k; }
+    else if (k === '"') q = true; else if (k === ',') { r.push(c); c = ''; }
+    else if (k === '\n' || k === '\r') { if (k === '\r' && t[i + 1] === '\n') i++; r.push(c); rows.push(r); r = []; c = ''; } else c += k; }
+  if (c !== '' || r.length) { r.push(c); rows.push(r); }
+  return rows.filter(x => x.some(v => v.trim() !== ''));
+}
+async function importCsv(file) {
+  if (!file) return;
+  const rows = parseCsv((await file.text()).replace(/^\ufeff/, '')); if (rows.length < 2) return toast('CSV is empty');
+  const h = rows[0].map(x => x.trim().toLowerCase()); if (!h.includes('name')) return toast('CSV needs a "name" column');
+  if (!confirm(`Import ${rows.length - 1} rows? Existing products with the same name will be updated.`)) return;
+  const names = [...new Set(rows.slice(1).map(r => (r[h.indexOf('category')] || '').trim()).filter(Boolean))];
+  for (const nm of names) if (!cats.find(c => c.name.toLowerCase() === nm.toLowerCase())) { const r = await sb.from('categories').insert({ name: nm }).select().single(); if (r.data) cats.push(r.data); }
+  let add = 0, upd = 0, bad = 0;
+  for (const r of rows.slice(1)) {
+    const g = k => { const i = h.indexOf(k); return i < 0 ? undefined : (r[i] || '').trim(); };
+    const nm = g('name'); if (!nm) continue;
+    const row = {}; row.name = nm;
+    if (g('category') !== undefined) { const c = cats.find(x => x.name.toLowerCase() === g('category').toLowerCase()); row.category_id = c ? c.id : null; }
+    if (g('unit')) row.unit = g('unit');
+    for (const k of ['default_price', 'retail_price', 'mrp', 'gst_percent', 'min_qty']) { const v = g(k); if (v !== undefined && v !== '') row[k] = Number(v); }
+    if (g('barcode')) row.barcode = g('barcode');
+    if (g('available')) row.available = !['no', 'false', '0'].includes(g('available').toLowerCase());
+    if (g('active')) row.active = !['no', 'false', '0'].includes(g('active').toLowerCase());
+    const ex = products.find(p => p.name.toLowerCase() === nm.toLowerCase());
+    let pid = ex && ex.id, error;
+    if (ex) { ({ error } = await sb.from('products').update(row).eq('id', ex.id)); if (!error) upd++; }
+    else { const x = await sb.from('products').insert(row).select('id').single(); error = x.error; pid = x.data && x.data.id; if (!error) add++; }
+    if (error) { bad++; continue; }
+    if (g('cost_price')) await sb.from('product_costs').upsert({ product_id: pid, cost_price: Number(g('cost_price')) });
+  }
+  toast(`Added ${add}, updated ${upd}${bad ? `, failed ${bad}` : ''}`, 6000); loadAll();
+}
+async function prodAct(d) {
+  if (d.a === 'pr_close') return $('dlg').close();
+  if (d.a === 'pr_add') return openProd(null);
+  if (d.a === 'pr_edit') return openProd(d.id);
+  if (d.a === 'pr_save') return saveProduct(d.id || null);
+  if (d.a === 'pr_bulk') return openBulk();
+  if (d.a === 'pr_apply') return applyBulk();
+  if (d.a === 'pr_imp') return $('csvf').click();
+  if (d.a === 'pr_exp') return exportCsv();
+  if (d.a === 'pr_cat') { const n = (prompt('New category name') || '').trim(); if (n) run(sb.from('categories').insert({ name: n })); return; }
+  if (d.a === 'pr_del') { if (confirm('Delete this product? Old orders keep their items.')) { await sb.from('products').delete().eq('id', d.id); $('dlg').close(); loadAll(); } return; }
+  if (d.a === 'pr_stock') { const p = products.find(x => x.id === d.id), a = parseFloat(prompt(`Add stock to ${p.name} (${p.unit}). Use minus to reduce.`, '')); if (a) run(sb.from('products').update({ stock: Number(p.stock) + a }).eq('id', d.id)); }
+}
+
+// ================= STAGE 6 (later definitions replace earlier ones) =================
+let curC = null, cpm = {}, setRow = {};
+function listProducts() {
+  const t = pq.trim().toLowerCase();
+  const L = products.filter(p => (filt === 'all' ? true : filt === 'out' ? p.active && !p.available : filt === 'off' ? !p.active : p.category_id === filt) && (!t || p.name.toLowerCase().includes(t)));
+  $('plist').innerHTML = L.length ? L.map(p => `<div class="card"><div class="r"><b>${esc(p.name)}</b><span class="badge ${p.available ? '' : 'x'}">${p.available ? 'Available' : 'Out of stock'}</span></div>
+    <div class="mut">${esc(catName(p.category_id) || 'No category')} · per ${esc(p.unit)}${p.active ? '' : ' · Inactive'}${p.gst_percent > 0 ? ' · GST ' + p.gst_percent + '%' : ''}</div>
+    <div class="r" style="margin-top:6px"><span>Wholesale <b>${money(p.default_price)}</b> · Retail <b>${p.retail_price == null ? '-' : money(p.retail_price)}</b></span><span class="mut">${costs[p.id] != null ? 'Cost ' + money(costs[p.id]) : ''}</span></div>
+    <div class="acts"><button class="b ${p.available ? 'd' : ''}" style="${p.available ? '' : 'background:var(--g)'}" data-a="pr_av" data-id="${p.id}">${p.available ? 'Mark out of stock' : 'Mark available'}</button><button class="b o" data-a="pr_edit" data-id="${p.id}">Edit</button></div></div>`).join('') : '<div class="empty">No products. Tap "+ Product" or import a CSV.</div>';
+}
+async function openProd(id) {
+  const p = products.find(x => x.id === id) || { unit: 'kg', min_qty: 1, active: true, available: true, gst_percent: 0 };
+  const tiers = id ? ((await sb.from('qty_discounts').select('*').eq('product_id', id).order('min_qty')).data || []) : [];
+  show(`<h3 style="margin-bottom:12px">${id ? 'Edit product' : 'New product'}</h3>
+    ${fld('f_name', 'Product name', p.name)}
+    <div class="row2"><label class="f"><span>Category</span><select id="f_cat"><option value="">None</option>${cats.map(c => `<option value="${c.id}" ${p.category_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>${fld('f_unit', 'Unit', p.unit, 'list="units"')}</div>
+    <datalist id="units">${['kg', 'gram', 'litre', 'ml', 'packet', 'piece', 'box', 'dozen', 'bag', 'carton'].map(u => `<option value="${u}">`).join('')}</datalist>
+    <div class="row2">${fld('f_dp', 'Wholesale price ₹', p.default_price, 'inputmode="decimal"')}${fld('f_rp', 'Retail price ₹', p.retail_price, 'inputmode="decimal"')}</div>
+    <div class="row2">${fld('f_mrp', 'MRP ₹', p.mrp, 'inputmode="decimal"')}${fld('f_cost', 'Purchase cost ₹ (private)', costs[p.id], 'inputmode="decimal"')}</div>
+    <div class="row2">${fld('f_gst', 'GST % (prices include GST)', p.gst_percent, 'inputmode="decimal"')}${fld('f_minq', 'Minimum order qty', p.min_qty, 'inputmode="decimal"')}</div>
+    ${fld('f_bar', 'Barcode (optional)', p.barcode)}<label class="f"><span>Product photo</span><img id="f_prev" src="${esc(p.image_url || '')}" style="display:${p.image_url ? 'block' : 'none'};width:100%;max-height:160px;object-fit:cover;border-radius:12px;margin-bottom:8px"><input type="file" id="f_file" accept="image/*"></label><input type="hidden" id="f_img" value="${esc(p.image_url ?? '')}">
+    <label class="f"><span><input type="checkbox" id="f_av" ${p.available ? 'checked' : ''} style="width:auto"> Available (untick = Out of stock)</span></label>
+    <label class="f"><span><input type="checkbox" id="f_act" ${p.active ? 'checked' : ''} style="width:auto"> Active (visible to customers)</span></label>
+    <p class="err" id="pe"></p>
+    <div class="acts"><button class="b" data-a="pr_save" data-id="${id || ''}">Save</button>${id ? `<button class="b d" data-a="pr_del" data-id="${id}">Delete</button>` : ''}</div>
+    ${id ? `<h4 style="margin:18px 0 6px">Quantity discounts</h4>${tiers.map(t => `<div class="it"><span>Buy ${num(t.min_qty)}+ → ${num(t.discount_percent)}% off</span><button class="q" style="border:0;background:none;color:var(--red);font-size:20px" data-a="pr_tdel" data-id="${id}" data-t="${t.id}">×</button></div>`).join('') || '<p class="mut">No quantity discount yet.</p>'}
+    <div class="row2" style="margin-top:8px">${fld('t_min', 'From qty', '', 'inputmode="decimal"')}${fld('t_pct', 'Discount %', '', 'inputmode="decimal"')}</div><button class="b o" data-a="pr_tadd" data-id="${id}">Add discount</button>` : ''}`);
+}
+async function saveProduct(id) {
+  const v = k => $(k).value.trim(), n = k => v(k) === '' ? null : Number(v(k));
+  const row = { name: v('f_name'), category_id: v('f_cat') || null, unit: v('f_unit') || 'piece', default_price: n('f_dp') || 0, retail_price: n('f_rp'), mrp: n('f_mrp'), gst_percent: n('f_gst') || 0,
+    min_qty: n('f_minq') || 1, image_url: v('f_img') || null, barcode: v('f_bar') || null, available: $('f_av').checked, active: $('f_act').checked };
+  if (!row.name) return $('pe').textContent = 'Enter product name.';
+  let pid = id, error;
+  if (id) ({ error } = await sb.from('products').update(row).eq('id', id));
+  else { const r = await sb.from('products').insert(row).select('id').single(); error = r.error; pid = r.data && r.data.id; }
+  if (error) return $('pe').textContent = error.message;
+  if (pid && n('f_cost') != null) await sb.from('product_costs').upsert({ product_id: pid, cost_price: n('f_cost') });
+  $('dlg').close(); toast('Saved'); loadAll();
+}
+function drawCustomers() {
+  $('main').innerHTML = `<div class="tb"><button class="b" data-a="pr_cnew">+ Customer</button></div>` + (customers.length ? customers.map(c => `<div class="card"><div class="r"><b>${esc(c.name)}</b><a href="tel:${esc(c.mobile)}" style="color:var(--g);font-weight:700">${esc(c.mobile)}</a></div>
+    <div class="mut">${esc(c.address || 'No address')}</div>
+    <div class="grid2">
+      <label><span>Status</span><select class="ci" data-id="${c.id}" data-f="status">${['pending', 'active', 'inactive'].map(v => `<option ${c.status === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label><span>Type</span><select class="ci" data-id="${c.id}" data-f="type">${['wholesale', 'retail'].map(v => `<option ${c.type === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label><span>Discount %</span><input class="ci" type="number" inputmode="decimal" value="${c.discount_percent}" data-id="${c.id}" data-f="discount_percent"></label>
+      <label><span>Credit limit (0 = none)</span><input class="ci" type="number" inputmode="decimal" value="${c.credit_limit}" data-id="${c.id}" data-f="credit_limit"></label></div>
+    <div class="acts"><button class="b o" data-a="pr_cust" data-id="${c.id}">Prices, payments & PIN</button></div></div>`).join('') : '<div class="empty">No customers yet.</div>');
+}
+async function openCust(id) {
+  curC = customers.find(c => c.id === id);
+  const [a, b] = await Promise.all([sb.from('customer_prices').select('*').eq('customer_id', id), sb.from('orders').select('id,order_no,created_at,total,paid_amount,status').eq('customer_id', id).order('created_at', { ascending: false })]);
+  cpm = Object.fromEntries((a.data || []).map(x => [x.product_id, x.price]));
+  const live = (b.data || []).filter(o => o.status !== 'cancelled'), bought = live.reduce((s, o) => s + Number(o.total), 0), due = live.reduce((s, o) => s + Number(o.total) - Number(o.paid_amount), 0);
+  show(`<h3>${esc(curC.name)}</h3><div class="mut">${esc(curC.mobile)} · ${live.length} orders · Bought ${money(bought)}</div>
+    <div class="r" style="margin:10px 0"><b>Outstanding</b><span class="tot" style="color:${due > 0 ? 'var(--red)' : 'var(--g)'}">${money(due)}</span></div>
+    <div class="acts"><button class="b" data-a="pr_pay">Record payment</button><button class="b o" data-a="pr_pin">Reset PIN</button></div>
+    <h4 style="margin:16px 0 4px">Order history</h4>${(b.data || []).slice(0, 30).map(o => `<div class="it"><span>${esc(o.order_no)}<div class="mut">${fmt(o.created_at)} · ${ST[o.status]}</div></span><span>${money(o.total)} <a href="/invoice.html?o=${o.id}" target="_blank" style="color:var(--g);font-weight:700">Bill</a></span></div>`).join('') || '<p class="mut">No orders yet.</p>'}
+    <h4 style="margin:16px 0 4px">Special prices for this customer</h4><p class="mut" style="margin-bottom:8px">Blank = normal price. Only this customer sees it.</p>
+    <input class="srch" id="cs" placeholder="Search product"><div id="cl2"></div>`);
+  custList();
+}
+function custList() {
+  const t = ($('cs').value || '').toLowerCase();
+  const L = products.filter(p => p.active && (!t || p.name.toLowerCase().includes(t))).slice(0, 60);
+  $('cl2').innerHTML = L.map(p => `<div class="it"><div>${esc(p.name)}<div class="mut">Normal ${money(curC.type === 'retail' ? (p.retail_price ?? p.default_price) : p.default_price)} / ${esc(p.unit)}</div></div><input class="ci" style="width:100px" type="number" inputmode="decimal" data-p="${p.id}" value="${cpm[p.id] ?? ''}" placeholder="₹"></div>`).join('') || '<div class="empty">No product</div>';
+}
+async function custPrice(e) {
+  if (e.target.id === 'f_file') return uploadPhoto(e.target.files[0]);
+  const p = e.target.dataset.p; if (!p) return; const v = e.target.value.trim();
+  const r = v === '' ? await sb.from('customer_prices').delete().eq('customer_id', curC.id).eq('product_id', p) : await sb.from('customer_prices').upsert({ customer_id: curC.id, product_id: p, price: Number(v) });
+  if (r.error) return toast(r.error.message); v === '' ? delete cpm[p] : cpm[p] = Number(v); toast('Saved', 1200);
+}
+function newCust() {
+  show(`<h3 style="margin-bottom:12px">New customer</h3>${fld('n_name', 'Name or shop name', '')}${fld('n_mob', 'Mobile number', '', 'inputmode="numeric" maxlength="10"')}${fld('n_pin', 'PIN (6 digits)', '', 'inputmode="numeric" maxlength="6"')}${fld('n_addr', 'Address', '')}
+    <label class="f"><span>Type</span><select id="n_type"><option>wholesale</option><option>retail</option></select></label><p class="err" id="pe"></p><button class="b" data-a="pr_cmk">Create customer</button>`);
+}
+async function makeCust() {
+  const v = k => $(k).value.trim(), mob = v('n_mob'), pin = v('n_pin');
+  if (v('n_name').length < 2 || !/^[6-9]\d{9}$/.test(mob) || !/^\d{6}$/.test(pin)) return $('pe').textContent = 'Check name, 10 digit mobile and 6 digit PIN.';
+  const tmp = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  const { error } = await tmp.auth.signUp({ email: 'jjwholesale+' + mob + '@gmail.com', password: pin, options: { data: { name: v('n_name'), address: v('n_addr') } } });
+  if (error) return $('pe').textContent = /already/i.test(error.message) ? 'This mobile is already registered.' : error.message;
+  await sb.from('customers').update({ status: 'active', type: $('n_type').value }).eq('mobile', mob);
+  $('dlg').close(); toast('Customer created and active'); loadAll();
+}
+async function drawHome() {
+  $('main').innerHTML = '<div class="empty">Loading...</div>';
+  const { data: d, error } = await sb.rpc('admin_dashboard');
+  if (error) return $('main').innerHTML = `<div class="empty">Run the Stage 6 SQL first.<br>${esc(error.message)}</div>`;
+  const mx = Math.max(1, ...d.months.map(m => Number(m.sales)));
+  $('main').innerHTML = `<div class="kpi"><div class="card"><span class="mut">Today's sales</span><b>${money(d.today_sales)}</b></div><div class="card"><span class="mut">Today's orders</span><b>${d.today_orders}</b></div>
+    <div class="card"><span class="mut">Pending orders</span><b>${d.pending}</b></div><div class="card"><span class="mut">Completed</span><b>${d.completed}</b></div>
+    <div class="card"><span class="mut">Active customers</span><b>${d.customers}</b></div><div class="card"><span class="mut">Outstanding</span><b style="color:var(--red)">${money(d.outstanding)}</b></div></div>
+    <div class="card"><b>Monthly sales & profit</b>${d.months.map(m => `<div style="margin-top:8px"><div class="r"><span>${m.m} · ${m.orders} orders</span><span><b>${money(m.sales)}</b> <span class="mut">profit ${money(m.profit)}</span></span></div><div class="bar" style="width:${Math.max(3, Number(m.sales) / mx * 100)}%"></div></div>`).join('') || '<p class="mut">No sales yet.</p>'}
+    <p class="mut" style="margin-top:8px">Profit uses purchase cost of each product. Products without cost count as full profit.</p></div>
+    <div class="card"><b>Best selling (last 30 days)</b>${d.best.map(x => `<div class="it"><span>${esc(x.name)}</span><span class="mut">${num(x.qty)} · ${money(x.amt)}</span></div>`).join('') || '<p class="mut">No sales yet.</p>'}</div>
+    <div class="card"><b>Payments pending</b>${d.owing.map(x => `<div class="it"><span>${esc(x.name)}<div class="mut">${esc(x.mobile)}</div></span><b style="color:var(--red)">${money(x.due)}</b></div>`).join('') || '<p class="mut">Nothing pending.</p>'}</div>`;
+}
+const SETF = [['shop_name', 'Shop name'], ['address', 'Address'], ['phone', 'Phone'], ['gstin', 'GSTIN (for tax invoice)'], ['invoice_type', 'Invoice type', 'sel'], ['is_open', 'Shop is open for orders', 'chk'], ['accept_from', 'Accept orders from', 'time'], ['accept_to', 'Accept orders till', 'time'],
+  ['min_order_value', 'Minimum order ₹', 'num'], ['delivery_charge', 'Delivery charge ₹', 'num'], ['free_delivery_above', 'Free delivery above ₹ (0 = never)', 'num'], ['announcement', 'Announcement on shop page'], ['banner_url', 'Banner image link']];
+async function drawSettings() {
+  setRow = (await sb.from('settings').select('*').eq('id', 1).single()).data || {};
+  $('main').innerHTML = `<div class="card">` + SETF.map(([k, l, t]) => t === 'chk' ? `<label class="f"><span><input type="checkbox" id="s_${k}" ${setRow[k] ? 'checked' : ''} style="width:auto"> ${l}</span></label>`
+    : t === 'sel' ? `<label class="f"><span>${l}</span><select id="s_${k}"><option value="non_tax" ${setRow[k] === 'non_tax' ? 'selected' : ''}>Non-tax invoice</option><option value="tax" ${setRow[k] === 'tax' ? 'selected' : ''}>Tax invoice (GST)</option></select></label>`
+    : fld('s_' + k, l, setRow[k], t === 'time' ? 'type="time"' : t === 'num' ? 'inputmode="decimal"' : '')).join('') + `<button class="b" id="ssave">Save settings</button></div><div class="card"><b>Backup</b><p class="mut" style="margin:6px 0 10px">Download all products, customers, prices and orders. Keep the file safe (Google Drive or Files). Customer PINs are not included.</p><div class="acts"><button class="b o" id="bk">Download backup</button><button class="b o" id="oc">Orders for Excel</button></div></div>`;
+  $('bk').onclick = backup; $('oc').onclick = ordersCsv;
+  $('ssave').onclick = async () => {
+    const row = {}; for (const [k, , t] of SETF) { const el = $('s_' + k); row[k] = t === 'chk' ? el.checked : t === 'num' ? Number(el.value || 0) : (el.value.trim() || null); }
+    row.shop_name = row.shop_name || 'J.J PAN & KIRANA';
+    const { error } = await sb.from('settings').update(row).eq('id', 1); toast(error ? error.message : 'Settings saved');
+  };
+}
+async function prodAct(d) {
+  const A = d.a;
+  if (A === 'pr_close') return $('dlg').close();
+  if (A === 'pr_add') return openProd(null);
+  if (A === 'pr_edit') return openProd(d.id);
+  if (A === 'pr_save') return saveProduct(d.id || null);
+  if (A === 'pr_bulk') return openBulk();
+  if (A === 'pr_apply') return applyBulk();
+  if (A === 'pr_imp') return $('csvf').click();
+  if (A === 'pr_exp') return exportCsv();
+  if (A === 'pr_cat') { const n = (prompt('New category name') || '').trim(); if (n) run(sb.from('categories').insert({ name: n })); return; }
+  if (A === 'pr_del') { if (confirm('Delete this product? Old orders keep their items.')) { await sb.from('products').delete().eq('id', d.id); $('dlg').close(); loadAll(); } return; }
+  if (A === 'pr_av') { const p = products.find(x => x.id === d.id); return run(sb.from('products').update({ available: !p.available }).eq('id', d.id)); }
+  if (A === 'pr_tadd') { const m = Number($('t_min').value), pc = Number($('t_pct').value); if (!(m > 0 && pc > 0 && pc <= 100)) return toast('Enter quantity and discount %'); const { error } = await sb.from('qty_discounts').upsert({ product_id: d.id, min_qty: m, discount_percent: pc }, { onConflict: 'product_id,min_qty' }); if (error) return toast(error.message); return openProd(d.id); }
+  if (A === 'pr_tdel') { await sb.from('qty_discounts').delete().eq('id', d.t); return openProd(d.id); }
+  if (A === 'pr_oadd') return openAddItem(d.id);
+  if (A === 'pr_oadd2') { const q = Number($('ao_q').value); if (!(q > 0)) return toast('Enter quantity'); const { error } = await sb.rpc('admin_add_item', { p_order: d.id, p_product: $('ao_p').value, p_qty: q }); if (error) return toast(error.message); $('dlg').close(); toast('Item added, bill updated'); return loadAll(); }
+  if (A === 'pr_cust') return openCust(d.id);
+  if (A === 'pr_cnew') return newCust();
+  if (A === 'pr_cmk') return makeCust();
+  if (A === 'pr_pay') { const a = parseFloat(prompt('Amount received from ' + curC.name + ' (₹)')); if (!(a > 0)) return; const { error } = await sb.rpc('admin_record_payment', { p_customer: curC.id, p_amount: a }); toast(error ? error.message : 'Payment recorded'); await loadAll(); return openCust(curC.id); }
+  if (A === 'pr_pin') { const p = (prompt('New 6 digit PIN for ' + curC.name) || '').trim(); if (!p) return; const { error } = await sb.rpc('admin_reset_pin', { p_customer: curC.id, p_pin: p }); toast(error ? error.message : 'PIN changed'); }
+}
+
+
+// ---- phone notifications ----
+const VAPID = 'BLdBTYfiS7cxqpAk-0IzIvbsrbHhQVpLPXpvCkyuvPkdF0VBEZg_itG90xBGXVM2fpKODM-jhK_OUOHHWeNGObo';
+const b64u = s => Uint8Array.from(atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast(/iphone|ipad/i.test(navigator.userAgent) ? 'On iPhone: first Add to Home Screen, then open the app from the Home Screen icon.' : 'Notifications are not supported in this browser.');
+  if (await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked. Allow them in phone settings.');
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+    const j = sub.toJSON();
+    const { error } = await sb.rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+    toast(error ? error.message : 'Notifications are on');
+  } catch (e) { toast('Could not turn on notifications'); }
+}
+
+async function openAddItem(id) {
+  show(`<h3 style="margin-bottom:12px">Add item to order</h3><label class="f"><span>Product</span><select id="ao_p">${products.filter(p => p.active && p.available).map(p => `<option value="${p.id}">${esc(p.name)} (${esc(p.unit)})</option>`).join('')}</select></label>${fld('ao_q', 'Quantity', '1', 'inputmode="decimal"')}<button class="b" data-a="pr_oadd2" data-id="${id}">Add to order</button>`);
+}
+// ---- photo upload + backup ----
+async function uploadPhoto(f) {
+  if (!f) return; toast('Uploading photo...', 1500);
+  try {
+    const bmp = await createImageBitmap(f), sc = Math.min(1, 800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+    const path = crypto.randomUUID() + '.jpg';
+    const { error } = await sb.storage.from('product-images').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) return toast(error.message);
+    const url = sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+    $('f_img').value = url; $('f_prev').src = url; $('f_prev').style.display = 'block'; toast('Photo ready. Tap Save.');
+  } catch (e) { toast('Could not read this photo'); }
+}
+function saveFile(text, name, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+async function fetchAll(t) {
+  let out = [], from = 0;
+  for (;;) { const { data, error } = await sb.from(t).select('*').range(from, from + 999); if (error || !data) break; out = out.concat(data); if (data.length < 1000) break; from += 1000; }
+  return out;
+}
+async function backup() {
+  toast('Preparing backup...', 2000);
+  const o = { created_at: new Date().toISOString() };
+  for (const t of ['settings', 'categories', 'products', 'product_costs', 'customers', 'customer_prices', 'qty_discounts', 'orders', 'order_items', 'order_item_costs']) o[t] = await fetchAll(t);
+  saveFile(JSON.stringify(o), 'jjkirana-backup-' + new Date().toISOString().slice(0, 10) + '.json', 'application/json');
+}
+async function ordersCsv() {
+  toast('Preparing orders file...', 2000);
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`, os = await fetchAll('orders'), its = await fetchAll('order_items');
+  const rows = [['order_no', 'date', 'customer', 'mobile', 'status', 'payment_status', 'item', 'qty', 'unit', 'rate', 'amount', 'order_total', 'paid']];
+  for (const o of os) for (const i of its.filter(x => x.order_id === o.id)) rows.push([o.order_no, o.created_at.slice(0, 16).replace('T', ' '), o.customer_name, o.customer_mobile, o.status, o.payment_status, i.name, i.qty, i.unit, i.rate, i.amount, o.total, o.paid_amount]);
+  saveFile(rows.map(r => r.map(q).join(',')).join('\n'), 'orders.csv', 'text/csv');
 }
 boot();
 </script>
